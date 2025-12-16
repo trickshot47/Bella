@@ -25,36 +25,36 @@ class BellaAI {
 
     constructor() {
         this.cloudAPI = new CloudAPIService();
-        this.useCloudAPI = false; // 默认使用本地模型
+        this.useCloudAPI = true; // 默认使用本地模型
         this.currentMode = 'casual'; // 聊天模式：casual, assistant, creative
     }
 
     async init() {
         console.log('Initializing Bella\'s core AI...');
-        
+
         // 优先加载LLM模型（聊天功能）
-        try {
-            console.log('Loading LLM model...');
-            this.llm = await pipeline('text2text-generation', 'Xenova/LaMini-Flan-T5-77M');
-            console.log('LLM model loaded successfully.');
-        } catch (error) {
-            console.error('Failed to load LLM model:', error);
-            // LLM加载失败，但不阻止初始化
-        }
-        
+        // try {
+        //     console.log('Loading LLM model...');
+        //     this.llm = await pipeline('text2text-generation', 'Xenova/LaMini-Flan-T5-77M');
+        //     console.log('LLM model loaded successfully.');
+        // } catch (error) {
+        //     console.error('Failed to load LLM model:', error);
+        //     // LLM加载失败，但不阻止初始化
+        // }
+
         // 尝试加载ASR模型（语音识别功能）
-        try {
-            console.log('Loading ASR model...');
-            const modelPath = 'Xenova/whisper-asr';
-            const tokenizer = await AutoTokenizer.from_pretrained(modelPath);
-            const model = await AutoModelForSpeechSeq2Seq.from_pretrained(modelPath);
-            this.asr = await pipeline('automatic-speech-recognition', model, { tokenizer });
-            console.log('ASR model loaded successfully.');
-        } catch (error) {
-            console.warn('ASR model failed to load, voice recognition will be disabled:', error);
-            // ASR加载失败，但不影响聊天功能
-            this.asr = null;
-        }
+        // try {
+        //     console.log('Loading ASR model...');
+        //     const modelPath = 'Xenova/whisper-tiny';
+        //     const tokenizer = await AutoTokenizer.from_pretrained(modelPath);
+        //     const model = await AutoModelForSpeechSeq2Seq.from_pretrained(modelPath);
+        //     this.asr = await pipeline('automatic-speech-recognition', model, { tokenizer });
+        //     console.log('ASR model loaded successfully.');
+        // } catch (error) {
+        //     console.warn('ASR model failed to load, voice recognition will be disabled:', error);
+        //     // ASR加载失败，但不影响聊天功能
+        //     this.asr = null;
+        // }
 
         // TTS模型暂时禁用
         // try {
@@ -72,16 +72,17 @@ class BellaAI {
     async think(prompt) {
         try {
             // 如果启用了云端API且配置正确，优先使用云端服务
-            if (this.useCloudAPI && this.cloudAPI.isConfigured()) {
+            if (this.useCloudAPI && this.cloudAPI.isConfigured('groq')) { // HARDCODED 'groq' CHECK
+                console.log('Attempting to use Cloud API (Groq)...');
                 return await this.thinkWithCloudAPI(prompt);
             }
-            
+
             // 否则使用本地模型
             return await this.thinkWithLocalModel(prompt);
-            
+
         } catch (error) {
             console.error('思考过程中出现错误:', error);
-            
+
             // 如果云端API失败，尝试降级到本地模型
             if (this.useCloudAPI) {
                 console.log('云端API失败，降级到本地模型...');
@@ -91,7 +92,7 @@ class BellaAI {
                     console.error('本地模型也失败了:', localError);
                 }
             }
-            
+
             return this.getErrorResponse();
         }
     }
@@ -105,41 +106,45 @@ class BellaAI {
     // 使用本地模型进行思考
     async thinkWithLocalModel(prompt) {
         if (!this.llm) {
-            return "我还在学习如何思考，请稍等片刻...";
+            // If local model is disabled, try to route back to cloud or return message
+            if (this.useCloudAPI) {
+                return await this.thinkWithCloudAPI(prompt);
+            }
+            return "Local brain is disabled. Please check your internet connection for Cloud API access.";
         }
-        
+
         const bellaPrompt = this.enhancePromptForMode(prompt, true);
-        
+
         const result = await this.llm(bellaPrompt, {
-            max_new_tokens: 50,
+            max_new_tokens: 150,
             temperature: 0.8,
             top_k: 40,
             do_sample: true,
         });
-        
+
         // 清理生成的文本
         let response = result[0].generated_text;
         if (response.includes(bellaPrompt)) {
             response = response.replace(bellaPrompt, '').trim();
         }
-        
+
         return response || "我需要再想想...";
     }
 
     // 根据模式增强提示词
     enhancePromptForMode(prompt, isLocal = false) {
         const modePrompts = {
-            casual: isLocal ? 
-                `作为一个温暖、可爱的AI伙伴贝拉，用轻松亲切的语气回应：${prompt}` :
-                `请用温暖、轻松的语气回应，就像一个贴心的朋友。保持简洁有趣：${prompt}`,
+            casual: isLocal ?
+                `Act as a warm, cute AI partner Bella. Respond in a relaxed, friendly tone: ${prompt}` :
+                `Respond in a warm, relaxed tone, like a caring friend. Keep it concise and fun: ${prompt}`,
             assistant: isLocal ?
-                `作为智能助手贝拉，提供有用、准确的帮助：${prompt}` :
-                `作为一个专业但温暖的AI助手，提供准确有用的信息和建议：${prompt}`,
+                `Act as intelligent assistant Bella. Provide useful, accurate help: ${prompt}` :
+                `Act as a professional yet warm AI assistant. Provide accurate, useful information and advice: ${prompt}`,
             creative: isLocal ?
-                `作为富有创意的AI伙伴贝拉，发挥想象力回应：${prompt}` :
-                `发挥创意和想象力，提供有趣、独特的回应和想法：${prompt}`
+                `Act as creative AI partner Bella. Respond with imagination: ${prompt}` :
+                `Use creativity and imagination. Provide interesting, unique responses and ideas: ${prompt}`
         };
-        
+
         return modePrompts[this.currentMode] || modePrompts.casual;
     }
 
@@ -151,7 +156,7 @@ class BellaAI {
             "我的思绪有点乱，给我一点时间整理一下。",
             "让我重新组织一下语言，稍等片刻。"
         ];
-        
+
         return errorResponses[Math.floor(Math.random() * errorResponses.length)];
     }
 

@@ -246,6 +246,8 @@
 .bella-chat-controls {
     display: flex;
     gap: 8px;
+    position: relative;
+    z-index: 10;
 }
 
 .bella-chat-controls button {
@@ -483,30 +485,7 @@
 }
 
 /* 设置面板样式 */
-.bella-settings-panel {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    width: 280px;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(44, 62, 80, 0.2);
-    border-radius: 8px;
-    padding: 20px;
-    margin-top: 8px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
-    opacity: 0;
-    transform: translateY(-10px);
-    transition: all 0.3s ease;
-    pointer-events: none;
-}
-
-.bella-settings-panel.bella-settings-show {
-    opacity: 1;
-    transform: translateY(0);
-    pointer-events: auto;
-}
+/* Old settings panel styles removed to prevent conflict */
 
 .bella-settings-group {
     margin-bottom: 16px;

@@ -19,7 +19,7 @@
     <!-- 视频背景 -->
     <div class="video-container">
         <video autoplay muted class="bg-video active" id="video1">
-            <source src="视频资源/3D 建模图片制作.mp4" type="video/mp4">
+            <source src="videos/video_main.mp4" type="video/mp4">
             Your browser does not support the video tag.
         </video>
         <video muted class="bg-video" id="video2">
@@ -60,5 +60,22 @@
     <script type="module" src="core.js"></script>
     <script type="module" src="chatInterface.js"></script>
     <script type="module" src="script.js"></script>
+
+    <!-- Fallback: Force hide loading screen after 3 seconds -->
+    <script>
+        setTimeout(() => {
+            const loadingScreen = document.getElementById('loading-screen');
+            if (loadingScreen && getComputedStyle(loadingScreen).display !== 'none') {
+                console.log('Fallback: Force hiding loading screen');
+                loadingScreen.style.opacity = '0';
+                setTimeout(() => {
+                    loadingScreen.style.display = 'none';
+                    // Ensure chat controls are visible
+                    const chatControlPanel = document.querySelector('.chat-control-panel');
+                    if (chatControlPanel) chatControlPanel.classList.add('visible');
+                }, 500);
+            }
+        }, 3000);
+    </script>
 </body>
 </html>

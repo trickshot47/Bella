@@ -14,7 +14,7 @@ class ChatInterface {
         this.toggleButton = null;
         this.settingsPanel = null;
         this.isSettingsVisible = false;
-        
+
         this.init();
     }
 
@@ -73,7 +73,7 @@ class ChatInterface {
         this.inputContainer = this.chatContainer.querySelector('.bella-chat-input-container');
         this.messageInput = this.chatContainer.querySelector('.bella-message-input');
         this.sendButton = this.chatContainer.querySelector('.bella-send-btn');
-        
+
         document.body.appendChild(this.chatContainer);
     }
 
@@ -88,7 +88,7 @@ class ChatInterface {
             <div class="bella-toggle-text">与贝拉聊天</div>
         `;
         this.toggleButton.title = '打开聊天窗口';
-        
+
         document.body.appendChild(this.toggleButton);
     }
 
@@ -108,10 +108,10 @@ class ChatInterface {
                     <label>AI服务提供商</label>
                     <select class="bella-provider-select">
                         <option value="local">本地模型</option>
-                        <option value="claude" selected>Claude (推荐)</option>
+                        <option value="claude">Claude</option>
                         <option value="openai">OpenAI GPT-4</option>
                         <option value="gemini">Google Gemini</option>
-                        <option value="groq">Groq (超快)</option>
+                        <option value="groq" selected>Groq (Llama 3 - Ultra Fast)</option>
                         <option value="qwen">通义千问</option>
                         <option value="ernie">文心一言</option>
                         <option value="glm">智谱AI</option>
@@ -146,7 +146,13 @@ class ChatInterface {
                     </select>
                 </div>
                 <div class="bella-setting-group">
-                    <label>语音播报</label>
+                    <label>Voice / 语音</label>
+                    <select class="bella-voice-select">
+                        <option value="">Default / 默认</option>
+                    </select>
+                </div>
+                <div class="bella-setting-group">
+                    <label>Voice Enabled / 语音播报</label>
                     <div class="bella-toggle-switch">
                         <input type="checkbox" id="bella-voice-toggle" class="bella-voice-toggle">
                         <label for="bella-voice-toggle" class="bella-toggle-label">启用语音</label>
@@ -164,7 +170,7 @@ class ChatInterface {
                 </div>
             </div>
         `;
-        
+
         document.body.appendChild(this.settingsPanel);
     }
 
@@ -182,6 +188,7 @@ class ChatInterface {
 
         // 设置按钮
         this.chatContainer.querySelector('.bella-settings-btn').addEventListener('click', () => {
+            console.log('Settings button clicked');
             this.toggleSettings();
         });
 
@@ -207,8 +214,44 @@ class ChatInterface {
         this.bindSettingsEvents();
     }
 
+    // Update Voice List
+    updateVoiceList(voices) {
+        const voiceSelect = this.settingsPanel.querySelector('.bella-voice-select');
+        if (!voiceSelect) return;
+
+        const currentSelected = voiceSelect.value;
+        const currentVoiceName = window.bellaAI?.advancedFeatures?.currentVoice?.name || '';
+
+        voiceSelect.innerHTML = '<option value="">Default / 自动选择</option>';
+
+        voices.forEach(voice => {
+            const option = document.createElement('option');
+            option.value = voice.name;
+            option.textContent = `${voice.name} (${voice.lang})`;
+
+            if (voice.name === currentSelected || voice.name === currentVoiceName) {
+                option.selected = true;
+            }
+
+            voiceSelect.appendChild(option);
+        });
+    }
+
     // 绑定设置面板事件
     bindSettingsEvents() {
+        // Voice Selection
+        const voiceSelect = this.settingsPanel.querySelector('.bella-voice-select');
+        if (voiceSelect) {
+            voiceSelect.addEventListener('change', (e) => {
+                const voiceName = e.target.value;
+                if (window.bellaAI && window.bellaAI.advancedFeatures) {
+                    if (window.bellaAI.advancedFeatures.setVoice(voiceName)) {
+                        console.log('Voice changed to:', voiceName);
+                    }
+                }
+            });
+        }
+
         // 关闭设置面板
         this.settingsPanel.querySelector('.bella-settings-close').addEventListener('click', () => {
             this.hideSettings();
@@ -217,7 +260,7 @@ class ChatInterface {
         // 提供商选择
         const providerSelect = this.settingsPanel.querySelector('.bella-provider-select');
         const apiKeyGroup = this.settingsPanel.querySelector('.bella-api-key-group');
-        
+
         providerSelect.addEventListener('change', (e) => {
             const provider = e.target.value;
             if (provider === 'local') {
@@ -225,7 +268,7 @@ class ChatInterface {
             } else {
                 apiKeyGroup.style.display = 'block';
             }
-            
+
             // 触发提供商切换事件
             this.onProviderChange?.(provider);
         });
@@ -234,7 +277,7 @@ class ChatInterface {
         this.settingsPanel.querySelector('.bella-api-key-save').addEventListener('click', () => {
             const provider = providerSelect.value;
             const apiKey = this.settingsPanel.querySelector('.bella-api-key-input').value;
-            
+
             if (apiKey.trim()) {
                 this.onAPIKeySave?.(provider, apiKey.trim());
                 this.showNotification('API密钥已保存', 'success');
@@ -255,7 +298,7 @@ class ChatInterface {
             const theme = e.target.value;
             this.onThemeChange?.(theme);
             this.showNotification('情感主题已更新', 'success');
-            
+
             // 应用主题类名到聊天容器
             this.chatContainer.className = this.chatContainer.className.replace(/\b\w+-theme\b/g, '');
             if (theme !== 'default') {
@@ -294,13 +337,13 @@ class ChatInterface {
     toggle() {
         console.log('ChatInterface.toggle() 被调用');
         console.log('切换前 isVisible:', this.isVisible);
-        
+
         if (this.isVisible) {
             this.hide();
         } else {
             this.show();
         }
-        
+
         console.log('切换后 isVisible:', this.isVisible);
     }
 
@@ -309,15 +352,15 @@ class ChatInterface {
         console.log('ChatInterface.show() 被调用');
         console.log('显示前 isVisible:', this.isVisible);
         console.log('显示前 chatContainer.className:', this.chatContainer.className);
-        
+
         this.isVisible = true;
         this.chatContainer.classList.add('visible');
-        
+
         console.log('显示后 isVisible:', this.isVisible);
         console.log('显示后 chatContainer.className:', this.chatContainer.className);
         console.log('chatContainer 计算样式 opacity:', window.getComputedStyle(this.chatContainer).opacity);
         console.log('chatContainer 计算样式 transform:', window.getComputedStyle(this.chatContainer).transform);
-        
+
         this.toggleButton.classList.add('active');
         this.messageInput.focus();
         this.scrollToBottom();
@@ -359,11 +402,11 @@ class ChatInterface {
 
         // 添加用户消息
         this.addMessage('user', text);
-        
+
         // 清空输入框
         this.messageInput.value = '';
         this.adjustInputHeight();
-        
+
         // 触发消息发送事件
         this.onMessageSend?.(text);
     }
@@ -372,7 +415,7 @@ class ChatInterface {
     addMessage(role, content, isWelcome = false) {
         const messageElement = document.createElement('div');
         messageElement.className = `bella-message bella-message-${role}`;
-        
+
         if (isWelcome) {
             messageElement.classList.add('bella-welcome-message');
         }
@@ -442,7 +485,7 @@ class ChatInterface {
 
         this.messageContainer.appendChild(typingElement);
         this.scrollToBottom();
-        
+
         // 添加显示动画
         setTimeout(() => {
             typingElement.classList.add('bella-typing-show');
@@ -482,13 +525,13 @@ class ChatInterface {
         const notification = document.createElement('div');
         notification.className = `bella-notification bella-notification-${type}`;
         notification.textContent = message;
-        
+
         document.body.appendChild(notification);
-        
+
         setTimeout(() => {
             notification.classList.add('bella-notification-show');
         }, 10);
-        
+
         setTimeout(() => {
             notification.classList.remove('bella-notification-show');
             setTimeout(() => {
@@ -508,7 +551,7 @@ class ChatInterface {
         if (levelText) {
             levelText.textContent = `关系等级 ${level}`;
         }
-        
+
         // 根据关系等级更新心形图标
         const heartLevel = this.chatContainer.querySelector('.bella-heart-level');
         if (heartLevel) {
@@ -536,7 +579,7 @@ class ChatInterface {
     // 添加带情感的消息
     addMessageWithEmotion(role, content, emotion = null) {
         this.addMessage(role, content);
-        
+
         // 如果是助手消息且有情感，更新情感显示
         if (role === 'assistant' && emotion) {
             this.updateEmotionalState(emotion);

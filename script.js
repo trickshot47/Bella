@@ -3,7 +3,7 @@ import { BellaAI } from './core.js';
 import { ChatInterface } from './chatInterface.js';
 import { AdvancedFeatures } from './advancedFeatures.js';
 
-document.addEventListener('DOMContentLoaded', async function() {
+document.addEventListener('DOMContentLoaded', async function () {
     // --- Get all necessary DOM elements first ---
     const transcriptDiv = document.getElementById('transcript');
     const loadingScreen = document.getElementById('loading-screen');
@@ -16,20 +16,20 @@ document.addEventListener('DOMContentLoaded', async function() {
     let bellaAI;
     let chatInterface;
     let advancedFeatures;
-    
+
     // 首先初始化聊天界面和高级功能（不依赖AI）
     try {
         chatInterface = new ChatInterface();
         advancedFeatures = new AdvancedFeatures();
-        
+
         console.log('聊天界面初始化成功');
         console.log('高级功能初始化成功');
-        
+
         // 监听贝拉显示聊天的自定义事件
         window.addEventListener('bella-show-chat', () => {
             chatInterface.show();
         });
-        
+
         // 自动显示聊天界面（调试用）
         setTimeout(() => {
             console.log('尝试自动显示聊天界面...');
@@ -39,41 +39,58 @@ document.addEventListener('DOMContentLoaded', async function() {
     } catch (error) {
         console.error('界面初始化失败:', error);
     }
-    
+
     // 然后尝试初始化AI核心
     micButton.disabled = true;
     transcriptDiv.textContent = '正在唤醒贝拉的核心...';
     try {
         bellaAI = await BellaAI.getInstance();
+        window.bellaAI = bellaAI; // Expose for debugging
         console.log('Bella AI 初始化成功');
-        
+
         // 设置聊天界面的AI回调函数
         if (chatInterface && advancedFeatures) {
+            // Initial Voice List Population
+            const populateVoices = () => {
+                const voices = advancedFeatures.getAvailableVoices();
+                if (voices.length > 0) {
+                    chatInterface.updateVoiceList(voices);
+                }
+            };
+
+            // Try immediately and listen for changes
+            populateVoices();
+            if (window.speechSynthesis) {
+                window.speechSynthesis.onvoiceschanged = () => {
+                    advancedFeatures.initializeSpeechSynthesis();
+                    populateVoices();
+                };
+            }
             chatInterface.onMessageSend = async (message) => {
                 try {
                     // 更新最后交互时间
                     advancedFeatures.updateLastInteraction();
-                    
+
                     chatInterface.showTypingIndicator();
                     const response = await bellaAI.think(message);
                     chatInterface.hideTypingIndicator();
-                    
+
                     // 获取云端API服务以获取情感状态
                     const cloudAPI = bellaAI.getCloudAPIService();
                     const relationshipInfo = cloudAPI.getRelationshipInfo();
-                    
+
                     // 更新UI显示
                     chatInterface.updateRelationshipLevel(relationshipInfo.level);
                     chatInterface.updateEmotionalState(relationshipInfo.emotionalState);
-                    
+
                     // 添加消息到界面
                     chatInterface.addMessage('assistant', response);
-                    
+
                     // 语音播报（如果启用）
                     if (advancedFeatures.isVoiceEnabled) {
                         await advancedFeatures.emotionalSpeak(response, relationshipInfo.emotionalState);
                     }
-                    
+
                 } catch (error) {
                     console.error('AI处理错误:', error);
                     chatInterface.hideTypingIndicator();
@@ -128,13 +145,13 @@ document.addEventListener('DOMContentLoaded', async function() {
                 }
             }, 60000); // 每分钟检查一次
         }
-        
+
         micButton.disabled = false;
         transcriptDiv.textContent = '贝拉已准备好，请点击麦克风开始对话。';
     } catch (error) {
         console.error('Failed to initialize Bella AI:', error);
         transcriptDiv.textContent = 'AI模型加载失败，但聊天界面仍可使用。';
-        
+
         // 即使AI失败，也提供基本的聊天功能
         if (chatInterface) {
             chatInterface.onMessageSend = async (message) => {
@@ -152,7 +169,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                 }, 1000);
             };
         }
-        
+
         // 禁用语音功能，但保持界面可用
         micButton.disabled = true;
     }
@@ -176,12 +193,12 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // 视频列表
     const videoList = [
-        '视频资源/3D 建模图片制作.mp4',
-        '视频资源/jimeng-2025-07-16-1043-笑着优雅的左右摇晃，过一会儿手扶着下巴，保持微笑.mp4',
-        '视频资源/jimeng-2025-07-16-4437-比耶，然后微笑着优雅的左右摇晃.mp4',
-        '视频资源/生成加油视频.mp4',
-        '视频资源/生成跳舞视频.mp4',
-        '视频资源/负面/jimeng-2025-07-16-9418-双手叉腰，嘴巴一直在嘟囔，表情微微生气.mp4'
+        'videos/video_main.mp4',
+        'videos/video_1.mp4',
+        'videos/video_2.mp4',
+        'videos/video_cheer.mp4',
+        'videos/video_dance.mp4',
+        'videos/video_angry.mp4'
     ];
 
     // --- 视频交叉淡入淡出播放功能 ---
@@ -222,34 +239,34 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // 初始启动
     activeVideo.addEventListener('ended', switchVideo, { once: true });
-    
+
     // 聊天控制按钮事件
     const chatToggleBtn = document.getElementById('chat-toggle-btn');
     const chatTestBtn = document.getElementById('chat-test-btn');
-    
+
     if (chatToggleBtn) {
         chatToggleBtn.addEventListener('click', () => {
             if (chatInterface) {
                 console.log('聊天按钮被点击');
                 console.log('点击前聊天界面状态:', chatInterface.getVisibility());
                 console.log('点击前聊天容器类名:', chatInterface.chatContainer.className);
-                
+
                 chatInterface.toggle();
-                
+
                 console.log('点击后聊天界面状态:', chatInterface.getVisibility());
                 console.log('点击后聊天容器类名:', chatInterface.chatContainer.className);
                 console.log('聊天界面切换，当前状态:', chatInterface.getVisibility());
-                
+
                 // 更新按钮状态
                 const isVisible = chatInterface.getVisibility();
-                chatToggleBtn.innerHTML = isVisible ? 
-                    '<i class="fas fa-times"></i><span>关闭</span>' : 
+                chatToggleBtn.innerHTML = isVisible ?
+                    '<i class="fas fa-times"></i><span>关闭</span>' :
                     '<i class="fas fa-comments"></i><span>聊天</span>';
                 console.log('按钮文本更新为:', chatToggleBtn.innerHTML);
             }
         });
     }
-    
+
     if (chatTestBtn) {
         chatTestBtn.addEventListener('click', () => {
             if (chatInterface) {
@@ -260,13 +277,13 @@ document.addEventListener('DOMContentLoaded', async function() {
                 ];
                 const randomMessage = testMessages[Math.floor(Math.random() * testMessages.length)];
                 chatInterface.addMessage('assistant', randomMessage);
-                
+
                 // 如果聊天界面未显示，则自动显示
                 if (!chatInterface.getVisibility()) {
                     chatInterface.show();
                     chatToggleBtn.innerHTML = '<i class="fas fa-times"></i><span>关闭</span>';
                 }
-                
+
                 console.log('测试消息已添加:', randomMessage);
             }
         });
@@ -317,9 +334,9 @@ document.addEventListener('DOMContentLoaded', async function() {
                     thinkingText.style.color = '#888';
                     thinkingText.style.fontStyle = 'italic';
                     transcriptContainer.appendChild(thinkingText);
-                    
+
                     const response = await bellaAI.think(userText);
-                    
+
                     transcriptContainer.removeChild(thinkingText);
                     const bellaText = document.createElement('p');
                     bellaText.textContent = `贝拉: ${response}`;
@@ -348,7 +365,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                     errorText.textContent = errorMsg;
                     errorText.style.color = '#ff9999';
                     transcriptContainer.appendChild(errorText);
-                    
+
                     if (chatInterface && chatInterface.getVisibility()) {
                         chatInterface.addMessage('assistant', errorMsg);
                     }
@@ -368,7 +385,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     // --- 麦克风按钮交互 ---
     let isListening = false;
 
-    micButton.addEventListener('click', function() {
+    micButton.addEventListener('click', function () {
         if (!SpeechRecognition) return; // 如果不支持，则不执行任何操作
 
         isListening = !isListening;

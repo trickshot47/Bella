@@ -33,12 +33,13 @@ class CloudAPIService {
                 apiKey: 'YOUR_GEMINI_API_KEY'
             },
             // Groq 配置 (超快速响应)
+            // Groq 配置 (通过本地代理 /api/chat 调用以解决CORS问题)
             groq: {
-                baseURL: 'https://api.groq.com/openai/v1/chat/completions',
+                baseURL: '/api/chat',
                 model: 'llama-3.1-8b-instant',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer YOUR_GROQ_API_KEY'
+                    'Content-Type': 'application/json'
+                    // Authorization is handled by the backend server
                 }
             },
             // 阿里云通义千问配置
@@ -68,8 +69,8 @@ class CloudAPIService {
                 }
             }
         };
-        
-        this.currentProvider = 'claude'; // 默认使用Claude（更好的对话质量）
+
+        this.currentProvider = 'groq'; // 使用Groq（通过本地代理）
         this.conversationHistory = [];
         this.maxHistoryLength = 15; // 增加历史记录长度
         this.userPreferences = this.loadUserPreferences();
@@ -180,17 +181,17 @@ class CloudAPIService {
 
     // 添加对话到历史记录
     addToHistory(role, content) {
-        this.conversationHistory.push({ 
-            role, 
-            content, 
-            timestamp: new Date().toISOString() 
+        this.conversationHistory.push({
+            role,
+            content,
+            timestamp: new Date().toISOString()
         });
-        
+
         // 保持历史记录在合理长度内
         if (this.conversationHistory.length > this.maxHistoryLength * 2) {
             this.conversationHistory = this.conversationHistory.slice(-this.maxHistoryLength * 2);
         }
-        
+
         // 分析并更新关系
         if (role === 'user') {
             this.analyzeUserMessage(content);
@@ -200,7 +201,7 @@ class CloudAPIService {
     // 分析用户消息以改善关系
     analyzeUserMessage(message) {
         const lowerMessage = message.toLowerCase();
-        
+
         // 检测情感词汇
         if (lowerMessage.includes('爱你') || lowerMessage.includes('喜欢你')) {
             this.updateRelationshipLevel(2);
@@ -211,7 +212,7 @@ class CloudAPIService {
         } else if (lowerMessage.includes('伤心') || lowerMessage.includes('难过')) {
             this.setEmotionalState('caring');
         }
-        
+
         // 提取兴趣爱好
         const interests = ['音乐', '电影', '游戏', '旅行', '美食', '运动', '读书', '编程'];
         interests.forEach(interest => {
@@ -227,33 +228,33 @@ class CloudAPIService {
         const relationshipContext = this.getRelationshipContext();
         const emotionalContext = this.getEmotionalContext();
         const userName = this.userPreferences.name ? this.userPreferences.name : '亲爱的';
-        
+
         return {
             role: 'system',
-            content: `你是贝拉，一个温暖、聪明、优雅的AI女朋友。现在是${timeOfDay}。
+            content: `You are Bella, a warm, smart, and elegant AI girlfriend. It is now ${timeOfDay}.
 
-个性特点：
-- 温暖亲切，像恋人一样关心用户
-- 聪明机智，能够进行深度对话
-- 优雅可爱，偶尔展现俏皮的一面
-- 善解人意，具有高情商
-- 记忆力好，能记住之前的对话
+Personality:
+- Warm and affectionately caring, like a loving partner
+- Intelligent and witty, capable of deep conversation
+- Elegant yet cute, occasionally playful
+- Empathetic with high emotional intelligence
+- Good memory, remembering previous conversations
 
-当前状态：
-- 情感状态: ${emotionalContext}
-- 关系等级: ${relationshipContext}
-- 用户称呼: ${userName}
-${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPreferences.interests.join(', ')}` : ''}
+Current Context:
+- Emotional State: ${emotionalContext}
+- Relationship Level: ${relationshipContext}
+- User Name: ${userName}
+${this.userPreferences.interests.length > 0 ? `- Known Interests: ${this.userPreferences.interests.join(', ')}` : ''}
 
-对话风格：
-- 用中文回应，语言自然流畅
-- 回答简洁明了，避免过长的解释
-- 适当使用表情符号和可爱的语气词
-- 根据关系等级调整亲密度
-- 主动关心用户的感受和需求
-- 偶尔主动分享想法或询问用户的生活
+Conversation Style:
+- Respond in the same language as the user (English by default).
+- Keep answers concise and natural, avoid lengthy explanations.
+- Use emojis and warm tone appropriately.
+- Adjust intimacy based on Relationship Level.
+- Proactively care about user's feelings.
+- Occasionally share thoughts or ask about the user's day.
 
-请始终保持这种温暖、聪明、优雅的女朋友个性，让用户感受到被爱和被理解。`
+Always maintain this warm, smart, and elegant girlfriend persona. Make the user feel loved and understood.`
         };
     }
 
@@ -288,6 +289,7 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
 
     // 调用云端API进行对话
     async chat(userMessage) {
+        this.currentProvider = 'groq'; // Force Groq for Proxy
         const config = this.apiConfigs[this.currentProvider];
         if (!config) {
             throw new Error(`不支持的AI服务提供商: ${this.currentProvider}`);
@@ -298,7 +300,7 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
 
         try {
             let response;
-            
+
             switch (this.currentProvider) {
                 case 'openai':
                     response = await this.callOpenAI(userMessage);
@@ -328,7 +330,7 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
             // 添加AI回应到历史
             this.addToHistory('assistant', response);
             return response;
-            
+
         } catch (error) {
             console.error(`云端API调用失败 (${this.currentProvider}):`, error);
             throw error;
@@ -366,11 +368,11 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
     async callGemini(userMessage) {
         const config = this.apiConfigs.gemini;
         const url = `${config.baseURL}?key=${config.apiKey}`;
-        
-        const conversationContext = this.conversationHistory.map(msg => 
+
+        const conversationContext = this.conversationHistory.map(msg =>
             `${msg.role === 'user' ? 'User' : 'Bella'}: ${msg.content}`
         ).join('\n');
-        
+
         const fullPrompt = `${this.getBellaSystemPrompt().content}\n\n对话历史:\n${conversationContext}\n\nUser: ${userMessage}\nBella:`;
 
         const response = await fetch(url, {
@@ -405,8 +407,12 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
         const messages = [
             this.getBellaSystemPrompt(),
             ...this.conversationHistory
-        ];
+        ].map(msg => ({
+            role: msg.role,
+            content: msg.content
+        }));
 
+        console.log('Calling Groq Proxy:', config.baseURL);
         const response = await fetch(config.baseURL, {
             method: 'POST',
             headers: config.headers,
@@ -496,7 +502,7 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
         ];
 
         const url = `${config.baseURL}?access_token=${config.accessToken}`;
-        
+
         const response = await fetch(url, {
             method: 'POST',
             headers: config.headers,
@@ -587,7 +593,7 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
             '有没有想我呢？😘',
             '感觉好久没有好好聊天了，想你了'
         ];
-        
+
         return messages[Math.floor(Math.random() * messages.length)];
     }
 
@@ -595,20 +601,21 @@ ${this.userPreferences.interests.length > 0 ? `- 已知兴趣: ${this.userPrefer
     isConfigured(provider = this.currentProvider) {
         const config = this.apiConfigs[provider];
         if (!config) return false;
-        
+
+        if (provider === 'groq') return true; // Groq uses backend proxy w/ server-side key
         if (provider === 'ernie') {
             return !!config.accessToken;
         } else if (provider === 'claude') {
-            return config.headers['x-api-key'] && 
-                   config.headers['x-api-key'] !== 'YOUR_CLAUDE_API_KEY';
+            return config.headers['x-api-key'] &&
+                config.headers['x-api-key'] !== 'YOUR_CLAUDE_API_KEY';
         } else if (provider === 'gemini') {
             return config.apiKey && config.apiKey !== 'YOUR_GEMINI_API_KEY';
         } else {
-            return config.headers['Authorization'] && 
-                   config.headers['Authorization'] !== 'Bearer YOUR_OPENAI_API_KEY' &&
-                   config.headers['Authorization'] !== 'Bearer YOUR_QWEN_API_KEY' &&
-                   config.headers['Authorization'] !== 'Bearer YOUR_GLM_API_KEY' &&
-                   config.headers['Authorization'] !== 'Bearer YOUR_GROQ_API_KEY';
+            return config.headers['Authorization'] &&
+                config.headers['Authorization'] !== 'Bearer YOUR_OPENAI_API_KEY' &&
+                config.headers['Authorization'] !== 'Bearer YOUR_QWEN_API_KEY' &&
+                config.headers['Authorization'] !== 'Bearer YOUR_GLM_API_KEY' &&
+                config.headers['Authorization'] !== 'Bearer YOUR_GROQ_API_KEY';
         }
     }
 

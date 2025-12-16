@@ -1,13 +1,17 @@
 # Dependencies
-/node_modules
+node_modules/
 
-# IDEs and editors
-.idea/
-.vscode/
+# Environment variables
+.env
 
-# OS-generated files
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
+Thumbs.db
+
+# Heavy Models (just in case)
+models/

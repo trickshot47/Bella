@@ -10,20 +10,25 @@ class AdvancedFeatures {
         this.notificationPermission = 'default';
         this.proactiveMode = false;
         this.lastInteractionTime = Date.now();
-        
+
+        // Custom Edge TTS Voices
+        this.customEdgeVoices = [
+            { name: "Microsoft Aoi (High Quality)", lang: "ja-JP", voiceName: "ja-JP-AoiNeural", custom: true }
+        ];
+
         this.init();
     }
 
     async init() {
         // 初始化语音合成
         await this.initializeSpeechSynthesis();
-        
+
         // 请求通知权限
         await this.requestNotificationPermission();
-        
+
         // 监听页面可见性变化
         this.setupVisibilityListener();
-        
+
         // 设置主动交互定时器
         this.setupProactiveInteraction();
     }
@@ -38,15 +43,18 @@ class AdvancedFeatures {
         // 等待语音列表加载
         const loadVoices = () => {
             this.voices = this.speechSynthesis.getVoices();
-            
-            // 选择最适合的中文女声
-            this.currentVoice = this.voices.find(voice => 
-                voice.lang.includes('zh') && voice.name.toLowerCase().includes('female')
-            ) || this.voices.find(voice => 
-                voice.lang.includes('zh')
-            ) || this.voices.find(voice => 
-                voice.name.toLowerCase().includes('female')
-            ) || this.voices[0];
+
+            // Only set default if not already selected
+            if (!this.currentVoice) {
+                // Select best Chinese female voice (Original Bella)
+                this.currentVoice = this.voices.find(voice =>
+                    voice.lang.includes('zh') && voice.name.toLowerCase().includes('female')
+                ) || this.voices.find(voice =>
+                    voice.lang.includes('zh')
+                ) || this.voices.find(voice =>
+                    voice.lang.includes('en') && voice.name.toLowerCase().includes('female')
+                ) || this.voices[0];
+            }
 
             if (this.currentVoice) {
                 this.isVoiceEnabled = true;
@@ -77,8 +85,53 @@ class AdvancedFeatures {
             // 停止当前播放
             this.speechSynthesis.cancel();
 
-            const utterance = new SpeechSynthesisUtterance(text);
-            
+            // Strip emojis and cleanup text for speech
+            const cleanText = text
+                .replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '')
+                .replace(/\*/g, '') // Remove asterisks
+                .trim();
+
+            if (!cleanText) {
+                resolve(true);
+                return;
+            }
+
+            // Custom Backend TTS
+            if (this.currentVoice && this.currentVoice.custom) {
+                fetch('/api/tts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: cleanText,
+                        voice: this.currentVoice.voiceName
+                    })
+                })
+                    .then(response => {
+                        if (!response.ok) throw new Error('TTS Request Failed');
+                        return response.blob();
+                    })
+                    .then(blob => {
+                        const audioUrl = URL.createObjectURL(blob);
+                        const audio = new Audio(audioUrl);
+                        audio.onended = () => {
+                            URL.revokeObjectURL(audioUrl);
+                            resolve(true);
+                        };
+                        audio.onerror = (e) => {
+                            console.error('Audio Playback Error', e);
+                            resolve(false);
+                        };
+                        audio.play();
+                    })
+                    .catch(err => {
+                        console.error('Edge TTS Error:', err);
+                        resolve(false);
+                    });
+                return;
+            }
+
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+
             // 设置语音参数
             utterance.voice = this.currentVoice;
             utterance.rate = options.rate || 0.9; // 稍微慢一点，更温柔
@@ -171,7 +224,7 @@ class AdvancedFeatures {
         ];
 
         const randomMessage = messages[Math.floor(Math.random() * messages.length)];
-        
+
         this.sendNotification('贝拉想你了 💝', randomMessage, {
             onClick: () => {
                 // 可以在这里添加打开聊天界面的逻辑
@@ -183,14 +236,20 @@ class AdvancedFeatures {
     // 情感化语音回应
     async emotionalSpeak(text, emotion = 'happy') {
         const emotionSettings = {
-            happy: { rate: 0.9, pitch: 1.1, volume: 0.8 },
+            happy: { rate: 0.9, pitch: 1.1, volume: 0.8 }, // Original Cute Bella
             excited: { rate: 1.0, pitch: 1.2, volume: 0.9 },
             caring: { rate: 0.8, pitch: 1.0, volume: 0.7 },
             playful: { rate: 1.1, pitch: 1.3, volume: 0.8 },
             thoughtful: { rate: 0.7, pitch: 0.9, volume: 0.6 }
         };
 
-        const settings = emotionSettings[emotion] || emotionSettings.happy;
+        let settings = emotionSettings[emotion] || emotionSettings.happy;
+
+        // If user selected a custom voice, use natural tone (override cute settings)
+        if (this.isCustomVoice) {
+            settings = { ...settings, rate: 1.0, pitch: 1.0 };
+        }
+
         return await this.speak(text, settings);
     }
 
@@ -198,13 +257,13 @@ class AdvancedFeatures {
     getSmartReplySuggestions(conversationHistory) {
         const suggestions = [];
         const lastMessage = conversationHistory[conversationHistory.length - 1];
-        
+
         if (!lastMessage || lastMessage.role !== 'assistant') {
             return suggestions;
         }
 
         const messageText = lastMessage.content.toLowerCase();
-        
+
         // 基于消息内容提供建议
         if (messageText.includes('你好') || messageText.includes('嗨')) {
             suggestions.push('你好！很高兴见到你 😊', '嗨！今天过得怎么样？', '你好呀，想聊什么呢？');
@@ -230,7 +289,7 @@ class AdvancedFeatures {
         };
 
         const lowerMessage = message.toLowerCase();
-        
+
         for (const [emotion, keywords] of Object.entries(emotions)) {
             if (keywords.some(keyword => lowerMessage.includes(keyword))) {
                 return emotion;
@@ -244,9 +303,9 @@ class AdvancedFeatures {
     generateContextualResponse(userMessage, conversationHistory) {
         const emotion = this.analyzeMessageEmotion(userMessage);
         const timeOfDay = this.getTimeOfDay();
-        
+
         let responseModifier = '';
-        
+
         switch (emotion) {
             case 'positive':
                 responseModifier = '，真为你开心！😊';
@@ -293,14 +352,38 @@ class AdvancedFeatures {
 
     // 获取可用语音列表
     getAvailableVoices() {
-        return this.voices.filter(voice => voice.lang.includes('zh') || voice.lang.includes('en'));
+        // Return ALL voices + Custom Edge Voices
+        return [...this.voices, ...this.customEdgeVoices];
     }
 
     // 设置语音
     setVoice(voiceName) {
-        const voice = this.voices.find(v => v.name === voiceName);
+        if (!voiceName) {
+            // Reset to default
+            this.currentVoice = null;
+            this.isCustomVoice = false;
+            // Re-trigger load to pick default
+            const loadVoices = () => {
+                this.voices = this.speechSynthesis.getVoices();
+                // Select best Chinese female voice (Original Bella)
+                this.currentVoice = this.voices.find(voice =>
+                    voice.lang.includes('zh') && voice.name.toLowerCase().includes('female')
+                ) || this.voices.find(voice =>
+                    voice.lang.includes('zh')
+                ) || this.voices.find(voice =>
+                    voice.lang.includes('en') && voice.name.toLowerCase().includes('female')
+                ) || this.voices[0];
+            };
+            loadVoices();
+            return true;
+        }
+
+        const allVoices = this.getAvailableVoices();
+        const voice = allVoices.find(v => v.name === voiceName);
+
         if (voice) {
             this.currentVoice = voice;
+            this.isCustomVoice = true; // Mark as custom
             return true;
         }
         return false;
