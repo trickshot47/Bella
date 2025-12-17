@@ -11,10 +11,8 @@ class AdvancedFeatures {
         this.proactiveMode = false;
         this.lastInteractionTime = Date.now();
 
-        // Custom Edge TTS Voices
-        this.customEdgeVoices = [
-            { name: "Microsoft Aoi (High Quality)", lang: "ja-JP", voiceName: "ja-JP-AoiNeural", custom: true }
-        ];
+        // Custom Edge TTS Voices - Cleared as requested
+        this.customEdgeVoices = [];
 
         this.init();
     }
@@ -44,15 +42,14 @@ class AdvancedFeatures {
         const loadVoices = () => {
             this.voices = this.speechSynthesis.getVoices();
 
-            // Only set default if not already selected
+            // Force select best system voice (Fix for empty custom list)
             if (!this.currentVoice) {
-                // Select best Chinese female voice (Original Bella)
                 this.currentVoice = this.voices.find(voice =>
+                    (voice.name.includes('Xiaoxiao') || voice.name.includes('Huihui') || voice.name.includes('Yaoyao'))
+                ) || this.voices.find(voice =>
                     voice.lang.includes('zh') && voice.name.toLowerCase().includes('female')
                 ) || this.voices.find(voice =>
-                    voice.lang.includes('zh')
-                ) || this.voices.find(voice =>
-                    voice.lang.includes('en') && voice.name.toLowerCase().includes('female')
+                    voice.lang.includes('zh') || voice.lang.includes('CN')
                 ) || this.voices[0];
             }
 
@@ -353,7 +350,8 @@ class AdvancedFeatures {
     // 获取可用语音列表
     getAvailableVoices() {
         // Return ALL voices + Custom Edge Voices
-        return [...this.voices, ...this.customEdgeVoices];
+        // Return ONLY the currently active voice (Hide other Google/Microsoft voices)
+        return this.currentVoice ? [this.currentVoice] : [];
     }
 
     // 设置语音
@@ -365,13 +363,13 @@ class AdvancedFeatures {
             // Re-trigger load to pick default
             const loadVoices = () => {
                 this.voices = this.speechSynthesis.getVoices();
-                // Select best Chinese female voice (Original Bella)
+                // Select best Chinese voice (Prioritize Huihui/Xiaoxiao/Yaoyao, then any Chinese)
                 this.currentVoice = this.voices.find(voice =>
+                    (voice.name.includes('Xiaoxiao') || voice.name.includes('Huihui') || voice.name.includes('Yaoyao'))
+                ) || this.voices.find(voice =>
                     voice.lang.includes('zh') && voice.name.toLowerCase().includes('female')
                 ) || this.voices.find(voice =>
-                    voice.lang.includes('zh')
-                ) || this.voices.find(voice =>
-                    voice.lang.includes('en') && voice.name.toLowerCase().includes('female')
+                    voice.lang.includes('zh') || voice.lang.includes('CN')
                 ) || this.voices[0];
             };
             loadVoices();

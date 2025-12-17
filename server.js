@@ -48,7 +48,7 @@ app.post('/api/tts', async (req, res) => {
             return res.status(400).json({ error: 'Text is required' });
         }
 
-        const targetVoice = voice || 'ja-JP-NanamiNeural';
+        const targetVoice = voice || 'zh-CN-XiaoyiNeural';
         console.log(`TTS Request: "${text.substring(0, 20)}..." in ${targetVoice}`);
 
         const communicate = new Communicate(text, targetVoice);
